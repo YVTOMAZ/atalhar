@@ -194,7 +194,8 @@ def test_read_only_no_db_and_unchanged(tmp_path, monkeypatch):
     before_rows = conn.execute("SELECT * FROM execucoes").fetchall()
     conn.close()
     env2 = {**os.environ, "ATALHAR_HOME": str(home2)}
-    proc2 = subprocess.run([sys.executable, "-m", "atalhar", "detect", "--json"],
+    proc2 = subprocess.run([sys.executable, "-m", "atalhar", "detect", "--json",
+                            "--ate", "2026-11-16T12:00:00Z", "--dias", "14"],
                            capture_output=True, text=True, env=env2)
     assert proc2.returncode == 0
     conn = sqlite3.connect(str(db2))
@@ -236,7 +237,8 @@ def test_integration_atalhar_log_groups(tmp_path):
                         "--tokens-entrada", "10", "--tokens-saida", "5",
                         "--ts", "2026-11-16T10:00:00Z"],
                        capture_output=True, text=True, env=env)
-    proc = subprocess.run([sys.executable, "-m", "atalhar", "detect", "--json"],
+    proc = subprocess.run([sys.executable, "-m", "atalhar", "detect", "--json",
+                          "--ate", "2026-11-16T12:00:00Z", "--dias", "14"],
                           capture_output=True, text=True, env=env)
     assert proc.returncode == 0
     obj = json.loads(proc.stdout)
