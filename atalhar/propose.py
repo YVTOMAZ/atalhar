@@ -2,11 +2,10 @@
 
 import hashlib
 import json
-import sqlite3
 from datetime import datetime, timezone
 
 from . import __version__
-from .ledger import connect as _ledger_connect, now_iso, redact_nota, sanitize_url
+from .ledger import connect as _ledger_connect, redact_nota, sanitize_url
 
 PRAZO_NAO_DIAS = 30
 PRAZO_DEPOIS_DIAS = 7
@@ -218,7 +217,7 @@ def texto_proposta(dados):
     return "\n".join(lines)
 
 
-def _build_result_base(pid, fp, tipo, alvo, agora, estado, caminho, robots, est, check, cand, dias, tokens_atalho, tokens_criacao, extra=None):
+def _build_result_base(pid, fp, tipo, alvo, agora, estado, caminho, robots, est, check, cand, dias, tokens_atalho, tokens_criacao):
     agora_iso = agora.isoformat() if isinstance(agora, datetime) else str(agora)
     ocorrencias = cand.get("ocorrencias") if isinstance(cand, dict) else None
     if ocorrencias is None and isinstance(cand, dict):
@@ -237,27 +236,6 @@ def _build_result_base(pid, fp, tipo, alvo, agora, estado, caminho, robots, est,
         tokens_medios = int(round(float(custo_ia_exec))) if custo_ia_exec is not None else "sem medição"
     except (TypeError, ValueError):
         tokens_medios = "sem medição"
-
-    # cenarios
-    cenarios_out = []
-    if isinstance(est, dict):
-        for sc in est.get("cenarios") or []:
-            if not isinstance(sc, dict):
-                continue
-            q = sc.get("q")
-            econ = sc.get("economia_semana")
-            if econ is None:
-                econ_out = "sem medição"
-            else:
-                try:
-                    econ_out = int(round(float(econ)))
-                except (TypeError, ValueError):
-                    econ_out = "sem medição"
-            try:
-                q_out = float(q)
-            except (TypeError, ValueError):
-                q_out = 0.0
-            cenarios_out.append({"q": q_out, "economia_semana": (int(round(float(econ))) if econ is not None else "sem medição")})
 
     # pct_cota
     pct_cota = None
@@ -366,8 +344,6 @@ def _build_result_base(pid, fp, tipo, alvo, agora, estado, caminho, robots, est,
     result["pergunta_ao_usuario"] = text
     # also store dados_json
     result["_dados"] = {k: v for k, v in result.items() if k != "_dados"}
-    if extra:
-        result.update(extra)
     return result
 
 
