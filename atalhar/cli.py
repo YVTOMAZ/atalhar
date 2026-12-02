@@ -597,6 +597,36 @@ def cmd_scaffold(args):
     return code
 
 
+def cmd_verify(args):
+    from .verify import verificar
+
+    try:
+        res = verificar(
+            args.slug,
+            destino=args.destino,
+            limiar=args.limiar,
+            timeout=args.timeout,
+            mostrar_valores=args.mostrar_valores,
+            agora=getattr(args, "ate", None),
+        )
+    except ValueError as e:
+        print(f"erro: {e}", file=sys.stderr)
+        return 2
+
+    code = 0 if res.get("estado") == "ativo" else 1
+    if args.json:
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return code
+    print(f"{res['slug']}: {res['estado']} (taxa={res['taxa']}, limiar={res.get('limiar')})")
+    for ref in res.get("referencias", []):
+        if ref.get("erro"):
+            print(f"  {ref['arquivo']}: erro: {ref['erro']}")
+        for div in ref.get("divergentes", []):
+            print(f"  {ref['arquivo']}: {div['campo']} esperado={div['esperado_tipo']} obtido={div['obtido_tipo']}")
+    print(f"proximo passo: {res.get('proximo_passo', '')}")
+    return code
+
+
 def cmd_decide(args):
     decisao = args.decisao
     # map não
@@ -733,6 +763,16 @@ def main(argv=None):
     p_scaf.add_argument("--ate", dest="ate", default=None)
     p_scaf.add_argument("--json", action="store_true")
     p_scaf.set_defaults(func=cmd_scaffold)
+
+    p_ver = sub.add_parser("verify", help="Confere a paridade do atalho contra as referencias locais.")
+    p_ver.add_argument("slug")
+    p_ver.add_argument("--destino", dest="destino", default="atalhos")
+    p_ver.add_argument("--limiar", dest="limiar", type=float, default=None)
+    p_ver.add_argument("--timeout", dest="timeout", type=float, default=30)
+    p_ver.add_argument("--mostrar-valores", dest="mostrar_valores", action="store_true")
+    p_ver.add_argument("--ate", dest="ate", default=None)
+    p_ver.add_argument("--json", action="store_true")
+    p_ver.set_defaults(func=cmd_verify)
 
     p_dec = sub.add_parser("decide", help="Registra a decisao do usuario sobre uma proposta.")
     p_dec.add_argument("id")
