@@ -56,3 +56,23 @@ Posso seguir? (sim / nao / depois / nunca para este alvo)
 ```
 
 Decisoes: `sim` (aprova, proximo passo `atalhar scaffold <id>`), `nao` (bloqueia 30 dias), `depois` (repropoe apos 7 dias), `nunca` (bloqueia o alvo para sempre, revogavel com `--revogar-nunca`). `pode_criar(id)` e True apenas com `sim`. A lista `nunca` e por alvo sanitizado. Nenhuma rede e nenhum arquivo alem do `atalhar.db` e criado.
+
+## Criar o atalho somente com "sim"
+
+`atalhar scaffold <id>` cria `atalhos/<slug>/` apenas quando a proposta recebeu `decide <id> sim`. Sem "sim" nada e criado: proposta `pendente`, `recusada`, `adiada` ou `nunca` sai com codigo 1 e o diretorio fica intacto. Tambem recusa quando o alvo esta na lista `nunca`, quando o robots.txt proibe, quando o caminho mais barato ja e uma ferramenta existente ou quando o alvo nao e uma URL http(s) publica.
+
+```bash
+atalhar scaffold p-3f9a1c2b7d4e --referencia ref.json --json
+```
+
+Arquivos gerados:
+
+| Arquivo | Conteudo |
+|---|---|
+| `atalho.py` | script so com stdlib: le o contrato e busca o alvo |
+| `atalho.yaml` | contrato: alvo, entradas, saida esperada, limite de taxa, robots |
+| `test_atalho.py` | teste offline do contrato e da extracao |
+| `.env.example` | so comentarios e placeholders vazios |
+| `referencias/ref-N.json` | copias das referencias que a IA entregou |
+
+Estados do atalho: `rascunho` (criado, ainda nao verificado), `ativo`, `reprovado` e `quebrado`. Nunca sobrescreve: a segunda execucao com o mesmo slug sai com `ja_existe` e nenhum byte muda. O `scaffold` nao faz rede. A paridade e medida contra referencias locais; paridade nao e economia medida.

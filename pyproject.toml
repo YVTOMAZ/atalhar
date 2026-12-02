@@ -23,4 +23,4 @@ where = ["."]
 include = ["atalhar*"]
 
 [tool.setuptools.package-data]
-atalhar = ["dados/*.toml"]
+atalhar = ["dados/*.toml", "templates/*.tmpl"]

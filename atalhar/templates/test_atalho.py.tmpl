@@ -1,0 +1,53 @@
+"""Teste offline gerado por atalhar scaffold.
+
+Nao faz rede: so le o contrato e as referencias locais.
+"""
+
+import json
+import re
+from pathlib import Path
+
+DIR = Path(__file__).resolve().parent
+
+SECRET_PATTERNS = [
+    re.compile(r"(?i)(api[_-]?key|token|password|passwd|secret)\s*[:=]\s*\S+"),
+    re.compile(r"(?i)bearer\s+\S+"),
+    re.compile(r"\bsk-[A-Za-z0-9_-]{10,}\b"),
+    re.compile(r"\bghp_[A-Za-z0-9]{20,}\b"),
+    re.compile(r"\b[A-Za-z0-9]{32,}\b"),
+]
+
+
+def carregar_contrato():
+    texto = (DIR / "atalho.yaml").read_text(encoding="utf-8")
+    linhas = [linha for linha in texto.splitlines() if not linha.lstrip().startswith("#")]
+    return json.loads("\n".join(linhas))
+
+
+def test_contrato_carrega():
+    contrato = carregar_contrato()
+    assert contrato["alvo"].startswith(("http://", "https://"))
+    assert contrato["versao_contrato"] == 1
+
+
+def test_sem_segredo_nos_arquivos():
+    for arquivo in DIR.rglob("*"):
+        if not arquivo.is_file() or "__pycache__" in arquivo.parts:
+            continue
+        texto = arquivo.read_text(encoding="utf-8", errors="replace")
+        for padrao in SECRET_PATTERNS:
+            assert not padrao.search(texto), "possivel segredo em %s" % arquivo.name
+
+
+def test_extrair_respeita_esquema():
+    from atalho import extrair
+
+    contrato = carregar_contrato()
+    campos = contrato["saida_esperada"]["campos"]
+    referencias = sorted((DIR / "referencias").glob("ref-*.json"))
+    assert referencias, "sem referencias; adicione referencias/ref-N.json"
+    for referencia in referencias:
+        dados = json.loads(referencia.read_text(encoding="utf-8"))
+        saida = extrair(json.dumps(dados["saida"]).encode("utf-8"), "application/json")
+        for campo in campos:
+            assert campo in saida, campo
