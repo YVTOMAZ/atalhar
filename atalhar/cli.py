@@ -570,6 +570,33 @@ def cmd_propose(args):
     return code
 
 
+def cmd_scaffold(args):
+    from .scaffold import scaffold
+
+    try:
+        res = scaffold(
+            args.id,
+            destino=args.destino,
+            slug=args.slug,
+            referencias=tuple(args.referencia or ()),
+            agora=getattr(args, "ate", None),
+        )
+    except ValueError as e:
+        print(f"erro: {e}", file=sys.stderr)
+        return 2
+
+    code = 0 if res.get("estado") == "criado" else 1
+    if args.json:
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return code
+    if code == 0:
+        print(f"criado: {res['caminho']}")
+    else:
+        print(f"{res['estado']}: {res.get('motivo', '')}")
+    print(f"proximo passo: {res.get('proximo_passo', '')}")
+    return code
+
+
 def cmd_decide(args):
     decisao = args.decisao
     # map não
@@ -697,6 +724,15 @@ def main(argv=None):
     p_prop.add_argument("--repropor", action="store_true")
     p_prop.add_argument("--json", action="store_true")
     p_prop.set_defaults(func=cmd_propose)
+
+    p_scaf = sub.add_parser("scaffold", help="Cria o atalho somente depois de um 'sim' registrado.")
+    p_scaf.add_argument("id")
+    p_scaf.add_argument("--destino", dest="destino", default="atalhos")
+    p_scaf.add_argument("--slug", dest="slug", default=None)
+    p_scaf.add_argument("--referencia", dest="referencia", action="append", default=None)
+    p_scaf.add_argument("--ate", dest="ate", default=None)
+    p_scaf.add_argument("--json", action="store_true")
+    p_scaf.set_defaults(func=cmd_scaffold)
 
     p_dec = sub.add_parser("decide", help="Registra a decisao do usuario sobre uma proposta.")
     p_dec.add_argument("id")

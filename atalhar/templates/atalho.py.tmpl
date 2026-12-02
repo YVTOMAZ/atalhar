@@ -1,0 +1,125 @@
+"""Atalho gerado por atalhar scaffold: $slug (atalhar $versao).
+
+Toda a configuracao vem do atalho.yaml ao lado deste arquivo.
+Nao coloque credenciais aqui. Para HTML, edite extrair().
+"""
+
+import json
+import sys
+import time
+import urllib.error
+import urllib.parse
+import urllib.request
+from pathlib import Path
+
+CONTRATO = Path(__file__).resolve().parent / "atalho.yaml"
+TAMANHO_MAX = 512 * 1024
+TIMEOUT = 10
+_ULTIMO = {}
+
+
+def carregar_contrato(caminho=CONTRATO):
+    texto = Path(caminho).read_text(encoding="utf-8")
+    linhas = [linha for linha in texto.splitlines() if not linha.lstrip().startswith("#")]
+    return json.loads("\n".join(linhas))
+
+
+def _limitado(url, headers):
+    partes = urllib.parse.urlsplit(url)
+    if partes.username is not None or partes.password is not None:
+        raise ValueError("URL com credenciais nao permitida")
+    if partes.scheme not in ("http", "https"):
+        raise ValueError("esquema invalido")
+
+    class _SemMuitosRedirecionamentos(urllib.request.HTTPRedirectHandler):
+        def redirect_request(self, req, fp, code, msg, hdrs, newurl):
+            n = getattr(req, "_redirect_count", 0) + 1
+            if n > 3:
+                raise urllib.error.HTTPError(newurl, code, "muitos redirecionamentos", hdrs, None)
+            novo = super().redirect_request(req, fp, code, msg, hdrs, newurl)
+            if novo is not None:
+                novo._redirect_count = n
+            return novo
+
+    opener = urllib.request.build_opener(_SemMuitosRedirecionamentos)
+    req = urllib.request.Request(url, headers=dict(headers or {}), method="GET")
+    req._redirect_count = 0
+    with opener.open(req, timeout=TIMEOUT) as resp:
+        corpo = resp.read(TAMANHO_MAX + 1)
+        if len(corpo) > TAMANHO_MAX:
+            corpo = corpo[:TAMANHO_MAX]
+        return resp.getcode(), dict(resp.headers), corpo
+
+
+def buscar(url, contrato=None):
+    contrato = contrato or carregar_contrato()
+    ua = contrato.get("user_agent") or "atalhar/$versao"
+    try:
+        intervalo = max(1.0, float((contrato.get("limite_taxa") or {}).get("intervalo_minimo_s", 1.0)))
+    except (TypeError, ValueError):
+        intervalo = 1.0
+    host = urllib.parse.urlsplit(url).hostname or ""
+    agora = time.monotonic()
+    if host in _ULTIMO:
+        espera = intervalo - (agora - _ULTIMO[host])
+        if espera > 0:
+            time.sleep(espera)
+    _ULTIMO[host] = time.monotonic()
+    status, headers, corpo = _limitado(url, {"User-Agent": ua})
+    if status >= 400:
+        raise RuntimeError("HTTP %s" % status)
+    return corpo, headers.get("Content-Type", "")
+
+
+def extrair(corpo_bytes, content_type):
+    tipo = (content_type or "").split(";")[0].strip().lower()
+    if "json" not in tipo and not corpo_bytes.lstrip().startswith((b"{", b"[")):
+        raise NotImplementedError("edite extrair() para HTML")
+    dados = json.loads(corpo_bytes.decode("utf-8"))
+    campos = (carregar_contrato().get("saida_esperada") or {}).get("campos") or {}
+    if not campos or not isinstance(dados, dict):
+        return dados
+    return {campo: dados[campo] for campo in campos if campo in dados}
+
+
+def executar(entradas):
+    contrato = carregar_contrato()
+    alvo = contrato.get("alvo") or ""
+    if entradas:
+        partes = urllib.parse.urlsplit(alvo)
+        query = urllib.parse.urlencode(entradas)
+        alvo = urllib.parse.urlunsplit((partes.scheme, partes.netloc, partes.path, query, partes.fragment))
+    corpo, content_type = buscar(alvo, contrato)
+    return extrair(corpo, content_type)
+
+
+def main(argv=None):
+    argv = list(sys.argv[1:] if argv is None else argv)
+    entradas = {}
+    if "--entradas" in argv:
+        indice = argv.index("--entradas")
+        try:
+            entradas = json.loads(argv[indice + 1])
+        except (IndexError, json.JSONDecodeError):
+            print("erro: --entradas deve ser JSON", file=sys.stderr)
+            return 2
+        if not isinstance(entradas, dict):
+            print("erro: --entradas deve ser objeto JSON", file=sys.stderr)
+            return 2
+    try:
+        saida = executar(entradas)
+    except Exception as erro:
+        print("erro: %s" % erro, file=sys.stderr)
+        return 1
+    campos = (carregar_contrato().get("saida_esperada") or {}).get("campos") or {}
+    objeto = saida if isinstance(saida, dict) else {}
+    faltando = sorted(campo for campo in campos if campo not in objeto)
+    if faltando:
+        print("erro: saida fora do esquema: %s" % ", ".join(faltando), file=sys.stderr)
+        return 1
+    print(json.dumps(saida, ensure_ascii=False, sort_keys=True))
+    return 0
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
