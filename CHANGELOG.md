@@ -13,7 +13,7 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 - `atalhar route inventariar`: inventario declarativo de hardware/modelos com sonda minima (base do plano por fase).
 - `atalhar check`: escada ferramenta existente -> dado estruturado -> robots.txt -> script -> IA, sem rede nos testes.
 - `atalhar propose` e `atalhar decide`: proposta no modelo 5.3 com vantagem estimada e origem dos numeros, registro de decisoes e lista 'nunca' por alvo; sem 'sim' nada e criado.
-- `atalhar scaffold`: cria `atalhos/<slug>/` (`atalho.py`, `atalho.yaml`, `test_atalho.py` e `.env.example` com placeholders) somente com 'sim' registrado, sem sobrescrever arquivos; `atalho.py` nao faz rede e o `scaffold` tambem nao.
+- `atalhar scaffold`: cria `atalhos/<slug>/` (`atalho.py`, `atalho.yaml`, `test_atalho.py` e `.env.example` com placeholders) somente com 'sim' registrado, sem sobrescrever arquivos; `test_atalho.py` e o `scaffold` nao fazem rede; o `atalho.py` busca o alvo e so roda pelo `verify` ou pelo usuario.
 - `atalhar verify`: confere a paridade do atalho contra as referencias locais (comparacao estrita, limiar padrao 1.0, taxa global = menor taxa), atualiza os estados `ativo`/`reprovado`/`quebrado` no livro-caixa e no contrato sem tocar no script; sem 'sim' recusa.
 ### Fixed
 - Saida de texto do `estimate` exibe percentual do cenario corretamente (10%, 30%) e tokens inteiros.
