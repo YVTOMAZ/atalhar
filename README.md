@@ -55,11 +55,11 @@ Riscos: o site pode mudar; robots.txt: permitido; vou comparar com 3 resultados 
 Posso seguir? (sim / nao / depois / nunca para este alvo)
 ```
 
-Decisoes: `sim` (aprova, proximo passo `atalhar scaffold <id>`), `nao` (bloqueia 30 dias), `depois` (repropoe apos 7 dias), `nunca` (bloqueia o alvo para sempre, revogavel com `--revogar-nunca`). `pode_criar(id)` e True apenas com `sim`. A lista `nunca` e por alvo sanitizado. Nenhuma rede e nenhum arquivo alem do `atalhar.db` e criado.
+Decisoes: `sim` (aprova, proximo passo `atalhar scaffold <id>`), `nao` (bloqueia 30 dias), `depois` (repropoe apos 7 dias), `nunca` (bloqueia o alvo para sempre, revogavel com `--revogar-nunca`). `pode_criar(id)` e True apenas com `sim`. A lista `nunca` e por alvo sanitizado. Nenhuma rede e nenhum arquivo alem do `atalhar.db` e criado pelo `decide`; o `atalhar scaffold` so cria arquivos depois do `sim`.
 
-## Criar o atalho somente com "sim"
+## Criar o atalho e provar a paridade
 
-`atalhar scaffold <id>` cria `atalhos/<slug>/` apenas quando a proposta recebeu `decide <id> sim`. Sem "sim" nada e criado: proposta `pendente`, `recusada`, `adiada` ou `nunca` sai com codigo 1 e o diretorio fica intacto. Tambem recusa quando o alvo esta na lista `nunca`, quando o robots.txt proibe, quando o caminho mais barato ja e uma ferramenta existente ou quando o alvo nao e uma URL http(s) publica.
+`atalhar scaffold <id>` cria `atalhos/<slug>/` apenas quando a proposta recebeu `decide <id> sim`; sem sim, o scaffold nao cria nada: proposta `pendente`, `recusada`, `adiada` ou `nunca` sai com codigo 1 e o diretorio fica intacto. Tambem recusa quando o alvo esta na lista `nunca`, quando o robots.txt proibe, quando o caminho mais barato ja e uma ferramenta existente ou quando o alvo nao e uma URL http(s) publica.
 
 ```bash
 atalhar scaffold p-3f9a1c2b7d4e --referencia ref.json --json
@@ -77,12 +77,10 @@ Arquivos gerados:
 
 Estados do atalho: `rascunho` (criado, ainda nao verificado), `ativo`, `reprovado` e `quebrado`. Nunca sobrescreve: a segunda execucao com o mesmo slug sai com `ja_existe` e nenhum byte muda. O `scaffold` nao faz rede. A paridade e medida contra referencias locais; paridade nao e economia medida.
 
-## Conferir a paridade
-
 `atalhar verify <slug>` executa o `atalho.py` gerado com as entradas de cada `referencias/ref-N.json` e compara a saida campo a campo com a referencia. A comparacao e estrita: mesmo tipo e mesmo valor. O limiar padrao e `1.0` (pode ser ajustado no contrato ou com `--limiar`), e a taxa global e a menor taxa entre as referencias. A execucao e um subprocesso sem shell, com ambiente minimo e `--timeout`.
 
 ```bash
-atalhar verify p-3f9a1c2b7d4e --json
+atalhar verify consultar-api-exemplo-test-3f9a1c --json
 ```
 
 Resultados: `ativo` (taxa >= limiar, codigo 0), `reprovado` (codigo 1) e `quebrado` apos 3 verificacoes seguidas abaixo do limiar. Sem `sim` registrado ou com o alvo na lista `nunca`, recusa sem executar nada e sai com codigo 1; contrato, referencias ou limiar invalidos saem com codigo 2. O comando atualiza apenas o estado do atalho no livro-caixa e no contrato (escrita atomica), sem tocar em `atalho.py` ou nas referencias. `--mostrar-valores` inclui os valores divergentes na saida. Paridade nao e economia medida.

@@ -174,6 +174,25 @@ def _inferir_entradas(referencias):
     return [{"nome": nome, "tipo": tipos[nome]} for nome in sorted(tipos)]
 
 
+def _validar_referencia(dados, origem):
+    if not isinstance(dados, dict) or not isinstance(dados.get("saida"), dict):
+        raise ValueError(f"referencia invalida: {origem}")
+    entradas = dados.get("entradas") or {}
+    if not isinstance(entradas, dict):
+        raise ValueError(f"referencia invalida: {origem}")
+    return entradas, dados["saida"]
+
+
+def _resolver_destino(destino):
+    caminho = Path(destino).expanduser()
+    if caminho.exists():
+        if caminho.is_symlink():
+            raise ValueError("destino nao pode ser link simbolico")
+        if not caminho.is_dir():
+            raise ValueError("destino precisa ser um diretorio")
+    return caminho.resolve()
+
+
 def _ler_referencias(caminhos):
     if len(caminhos) > MAX_REFERENCIAS:
         raise ValueError(f"no maximo {MAX_REFERENCIAS} referencias")
@@ -193,12 +212,8 @@ def _ler_referencias(caminhos):
             dados = json.loads(texto)
         except json.JSONDecodeError as erro:
             raise ValueError(f"referencia invalida: {origem}") from erro
-        if not isinstance(dados, dict) or not isinstance(dados.get("saida"), dict):
-            raise ValueError(f"referencia invalida: {origem}")
-        entradas = dados.get("entradas") or {}
-        if not isinstance(entradas, dict):
-            raise ValueError(f"referencia invalida: {origem}")
-        lista.append({"entradas": entradas, "saida": dados["saida"]})
+        entradas, saida = _validar_referencia(dados, origem)
+        lista.append({"entradas": entradas, "saida": saida})
     return lista
 
 
@@ -307,13 +322,7 @@ def scaffold(id, *, destino="atalhos", slug=None, referencias=(), agora=None, co
         elif not SLUG_RE.match(slug or ""):
             raise ValueError("slug invalido (use [a-z0-9-], ate 48 caracteres)")
 
-        destino_path = Path(destino).expanduser()
-        if destino_path.exists():
-            if destino_path.is_symlink():
-                raise ValueError("destino nao pode ser link simbolico")
-            if not destino_path.is_dir():
-                raise ValueError("destino precisa ser um diretorio")
-        destino_final = destino_path.resolve()
+        destino_final = _resolver_destino(destino)
         final = destino_final / slug
         if final.parent != destino_final:
             raise ValueError("slug fora do destino")
@@ -361,7 +370,7 @@ def scaffold(id, *, destino="atalhos", slug=None, referencias=(), agora=None, co
         )
 
         criados = []
-        destino_existia = destino_path.exists()
+        destino_existia = destino_final.exists()
         try:
             os.makedirs(destino_final, mode=0o700, exist_ok=True)
             if not destino_existia:
