@@ -5,8 +5,6 @@ import os
 import sqlite3
 import subprocess
 import sys
-from datetime import datetime, timezone
-from pathlib import Path
 
 from . import __version__
 from .ledger import connect, data_dir, db_path, redact_nota
@@ -14,6 +12,9 @@ from .propose import pode_criar
 from .scaffold import (
     SCHEMA_ATALHOS,
     SLUG_RE,
+    _agora,
+    _resolver_destino,
+    _validar_referencia,
     achatar,
     escrever_contrato,
     ler_contrato,
@@ -63,26 +64,6 @@ def comparar(esperado, obtido, mostrar_valores=False):
     }
 
 
-def _agora(agora):
-    if agora is None:
-        return datetime.now(timezone.utc)
-    if isinstance(agora, datetime):
-        return agora.astimezone(timezone.utc) if agora.tzinfo else agora.replace(tzinfo=timezone.utc)
-    from .detect import parse_ts
-
-    return parse_ts(agora) or datetime.now(timezone.utc)
-
-
-def _resolver_destino(destino):
-    caminho = Path(destino).expanduser()
-    if caminho.exists():
-        if caminho.is_symlink():
-            raise ValueError("destino nao pode ser link simbolico")
-        if not caminho.is_dir():
-            raise ValueError("destino precisa ser um diretorio")
-    return caminho.resolve()
-
-
 def _resolver_limiar(limiar, contrato):
     if limiar is None:
         limiar = (contrato.get("paridade") or {}).get("limiar", LIMIAR_PADRAO)
@@ -109,12 +90,8 @@ def _referencias(atalho_dir, contrato):
             dados = json.loads(arquivo.read_text(encoding="utf-8"))
         except (OSError, json.JSONDecodeError) as erro:
             raise ValueError(f"referencia invalida: {arquivo}") from erro
-        if not isinstance(dados, dict) or not isinstance(dados.get("saida"), dict):
-            raise ValueError(f"referencia invalida: {arquivo}")
-        entradas = dados.get("entradas") or {}
-        if not isinstance(entradas, dict):
-            raise ValueError(f"referencia invalida: {arquivo}")
-        lista.append({"arquivo": arquivo.name, "entradas": entradas, "saida": dados["saida"]})
+        entradas, saida = _validar_referencia(dados, arquivo)
+        lista.append({"arquivo": arquivo.name, "entradas": entradas, "saida": saida})
     return lista
 
 
