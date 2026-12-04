@@ -33,7 +33,7 @@ CAPTCHA, paywall, robots.txt ou termos de uso; segredo so em .env local.
 Regra completa: skills/atalhar/SKILL.md.
 ```
 
-## Trecho para CLAUDE.md (Claude Code), 14 linhas
+## Trecho para CLAUDE.md (Claude Code), 12 linhas
 
 ```text
 Regra atalhar: pergunte antes de criar atalho, script, bot ou API nova.
