@@ -15,12 +15,12 @@ REPO = Path(__file__).resolve().parent.parent
 SKILL = REPO / "skills" / "atalhar" / "SKILL.md"
 AGENTES = REPO / "docs" / "agentes.md"
 
-# subcomandos reais do parser (introspeccao do argparse), exceto 'report'
-# (so existe no PR #19; citado apenas na frase condicional)
+# report so existe no PR #19; e citado apenas na frase condicional (secao
+# '## Opcional' na SKILL.md; docs/agentes.md nao tem secao condicional)
 SUBCOMANDOS = {"init", "log", "import", "detect", "estimate", "route",
                "check", "propose", "scaffold", "verify", "decide"}
 
-CONDICIONAL = re.compile(r"report", re.IGNORECASE)
+CONDICIONAL = re.compile(r"atalhar\s+report\b", re.IGNORECASE)
 SEGREDO = re.compile(r"sk-[A-Za-z0-9]|ghp_[A-Za-z0-9]|AKIA[A-Z0-9]|"
                      r"password\s*=\s*\S|token\s*=\s*\S")
 
@@ -42,6 +42,13 @@ def _cited_comandos(texto):
     return achados
 
 
+def _fora_condicional(texto):
+    # 'atalhar report' so e permitido na secao '## Opcional' ate a proxima
+    # secao (ou fim); fora dela, o comando ainda nao existe no main (crit. 3)
+    return re.sub(r"## Opcional.*?(?=^## |\Z)", "", texto,
+                  flags=re.DOTALL | re.MULTILINE)
+
+
 def test_tamanho_maximo():
     assert not _excede(SKILL.read_text(encoding="utf-8"), 60)
     assert not _excede("\n".join("l" for _ in range(60)), 60)
@@ -60,6 +67,9 @@ def test_frontmatter():
 def test_comandos_existem():
     for caminho in (SKILL, AGENTES):
         texto = caminho.read_text(encoding="utf-8")
+        assert not CONDICIONAL.search(_fora_condicional(texto)), (
+            f"{caminho.name}: 'atalhar report' fora da frase condicional "
+            "(so e garantido quando existir no main)")
         for sub in _cited_comandos(texto):
             help_txt = subprocess.run(
                 [sys.executable, "-m", "atalhar", sub, "--help"],
@@ -73,12 +83,16 @@ def test_flags_existem():
         AGENTES.read_text(encoding="utf-8"): AGENTES,
     }
     for texto, caminho in pares.items():
-        for m in re.finditer(r"atalhar\s+([a-z][a-z0-9_-]*)\s+([^\n]*--[\w-]+)",
-                             texto):
+        # flags citadas na continuacao (linha quebrada) do comando
+        # pertencem a ele: o trecho entre uma mencao 'atalhar <sub>' e a
+        # proxima mencao e conferido contra o help de <sub>
+        mencoes = list(re.finditer(r"atalhar\s+([a-z][a-z0-9_-]*)", texto))
+        for i, m in enumerate(mencoes):
             sub = m.group(1)
             if sub not in SUBCOMANDOS:
                 continue
-            for flag in re.findall(r"--[\w-]+", m.group(2)):
+            fim = mencoes[i + 1].start() if i + 1 < len(mencoes) else len(texto)
+            for flag in re.findall(r"--[\w-]+", texto[m.end():fim]):
                 help_txt = subprocess.run(
                     [sys.executable, "-m", "atalhar", sub, "--help"],
                     capture_output=True, text=True, cwd=REPO)
