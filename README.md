@@ -1,6 +1,15 @@
 # atalhar
 A IA para de repetir o caminho caro: detecta tarefas repetidas, pergunta a voce e troca por ferramenta, script ou API que custa menos token, com teste e economia medida.
 
+## Instalação
+
+Requer Python 3.10+, sem dependências externas.
+
+```bash
+pip install "git+https://github.com/YVTOMAZ/atalhar@v0.1.0"
+atalhar --help
+```
+
 ## Detectar repeticoes
 
 `atalhar detect` le o livro-caixa local e lista impressoes digitais com N ou mais ocorrencias em J dias e custo medio acima de um minimo (em tokens). Somente leitura: nao cria nem altera o banco.

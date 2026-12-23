@@ -6,6 +6,8 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 
 ## [Unreleased]
 
+## [0.1.0] - 2026-12-23
+
 ### Added
 - Esqueleto inicial do pacote `atalhar` (CLI, livro-caixa SQLite, impressao digital, adaptador OpenCode).
 - `atalhar detect`: lista tarefas repetidas e caras do livro-caixa (somente leitura), com `docs/calibracao.md`.
@@ -19,3 +21,6 @@ O formato segue [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/).
 ### Fixed
 - Saida de texto do `estimate` exibe percentual do cenario corretamente (10%, 30%) e tokens inteiros.
 - `estimate` retorna codigo 2 quando `--precos` aponta para arquivo invalido ou modelo inexistente.
+
+[Unreleased]: https://github.com/YVTOMAZ/atalhar/compare/v0.1.0...HEAD
+[0.1.0]: https://github.com/YVTOMAZ/atalhar/releases/tag/v0.1.0
