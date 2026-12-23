@@ -84,3 +84,21 @@ atalhar verify consultar-api-exemplo-test-3f9a1c --json
 ```
 
 Resultados: `ativo` (taxa >= limiar, codigo 0), `reprovado` (codigo 1) e `quebrado` apos 3 verificacoes seguidas abaixo do limiar. Sem `sim` registrado ou com o alvo na lista `nunca`, recusa sem executar nada e sai com codigo 1; contrato, referencias ou limiar invalidos saem com codigo 2. O comando atualiza apenas o estado do atalho no livro-caixa e no contrato (escrita atomica), sem tocar em `atalho.py` ou nas referencias. `--mostrar-valores` inclui os valores divergentes na saida. Paridade nao e economia medida.
+
+## Medir a economia
+
+`atalhar report` le o livro-caixa (somente leitura, sem rede) e mostra, por atalho, o **antes** (media das execucoes `origem=ia` da mesma impressao digital) contra o **depois** (execucoes `origem=atalho` mais tokens de `origem=reparo`), a economia medida, o erro da estimativa da proposta e o custo proprio do atalhar. Sem medicao, o campo mostra `sem dados`; nunca um zero inventado.
+
+```bash
+atalhar report --ate 2026-12-08T00:00:00Z --md
+atalhar report --slug consultar-exemplo-test --json
+```
+
+Exemplo com o livro-caixa **sintetico** dos testes (nao e economia real):
+
+| Atalho | Execuções IA | Execuções atalho | Antes (tokens/exec) | Depois (tokens/exec) | Economia medida (tokens) | Paridade |
+|---|---|---|---|---|---|---|
+| consultar-exemplo-test | 4 | 5 | 1200 | 180 | 5100 | 1.0 |
+| raspar-outro-test | 0 | 0 | sem dados | sem dados | sem dados | sem dados |
+
+Convencoes de `origem` lidas pelo relatorio (registre com `atalhar log --origem ...`): `ia`, `atalho`, `reparo`, `criacao` (tokens gastos para criar o atalho) e `atalhar` (custo proprio). O `--json` traz tambem `erro_estimativa` (estimado menos medido); o `--md` traz so numeros medidos, sem estimativa, alvo, impressao digital ou caminho. O slug pode conter o host: use `--sem-nomes` antes de publicar. Sem `atalhar.db`, sai com codigo 2 sem criar arquivos.

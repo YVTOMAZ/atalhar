@@ -16,6 +16,7 @@ from .hardware import carregar_inventario, resolver_inventario
 from .importers.opencode import import_opencode
 from .precos import carregar_precos
 from .propose import propor, decidir, pode_criar, texto_proposta
+from .report import calcular, carregar, para_md, para_texto
 
 
 def cmd_version(args):
@@ -362,6 +363,44 @@ def cmd_estimate(args):
     if res.get("preco") is None:
         print("dinheiro: sem medição")
     print("Estimativa, não medição. A economia real é medida pelo report (T9).")
+    return 0
+
+
+def cmd_report(args):
+    agora = args.ate
+    if args.ate is not None and parse_ts(args.ate) is None:
+        print("erro: --ate invalido (use ISO 8601)", file=sys.stderr)
+        return 2
+    if args.desde is not None and parse_ts(args.desde) is None:
+        print("erro: --desde invalido (use ISO 8601)", file=sys.stderr)
+        return 2
+
+    p = db_path()
+    if not p.exists():
+        print("erro: livro-caixa vazio: rode atalhar import ou atalhar log", file=sys.stderr)
+        return 2
+    conn = sqlite3.connect(f"file:{p}?mode=ro", uri=True)
+    conn.row_factory = sqlite3.Row
+    try:
+        dados = carregar(conn, desde=args.desde, ate=args.ate)
+    finally:
+        conn.close()
+
+    if args.slug:
+        if not any(a["slug"] == args.slug for a in dados["atalhos"]):
+            print(f"erro: atalho nao encontrado: {args.slug}", file=sys.stderr)
+            return 2
+        dados["atalhos"] = [a for a in dados["atalhos"] if a["slug"] == args.slug]
+
+    res = calcular(dados, incluir_cache=args.incluir_cache, agora=agora, desde=args.desde)
+
+    if args.md:
+        print(para_md(res, sem_nomes=args.sem_nomes), end="")
+        return 0
+    if args.json:
+        print(json.dumps(res, ensure_ascii=False, indent=2))
+        return 0
+    print(para_texto(res), end="")
     return 0
 
 
@@ -773,6 +812,17 @@ def main(argv=None):
     p_ver.add_argument("--ate", dest="ate", default=None)
     p_ver.add_argument("--json", action="store_true")
     p_ver.set_defaults(func=cmd_verify)
+
+    p_rep = sub.add_parser("report", help="Relatorio de economia medida no livro-caixa (somente leitura).")
+    p_rep.add_argument("--slug", dest="slug", default=None)
+    p_rep.add_argument("--desde", dest="desde", default=None)
+    p_rep.add_argument("--ate", dest="ate", default=None)
+    p_rep.add_argument("--incluir-cache", dest="incluir_cache", action="store_true")
+    p_rep.add_argument("--sem-nomes", dest="sem_nomes", action="store_true")
+    rep_fmt = p_rep.add_mutually_exclusive_group()
+    rep_fmt.add_argument("--json", action="store_true")
+    rep_fmt.add_argument("--md", action="store_true")
+    p_rep.set_defaults(func=cmd_report)
 
     p_dec = sub.add_parser("decide", help="Registra a decisao do usuario sobre uma proposta.")
     p_dec.add_argument("id")
